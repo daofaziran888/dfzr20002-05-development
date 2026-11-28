@@ -7,6 +7,7 @@ from app.services.booth import BoothService
 from app.services.exhibitor import ExhibitorService
 from app.services.design import DesignService
 from app.services.material import MaterialService
+from app.services.material_batch import MaterialBatchService
 from app.services.transport import TransportService
 from app.services.construction import ConstructionService
 from app.services.electrical import ElectricalService
@@ -27,6 +28,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "exhibitor": ExhibitorService(),
     "design": DesignService(),
     "material": MaterialService(),
+    "material_batch": MaterialBatchService(),
     "transport": TransportService(),
     "construction": ConstructionService(),
     "electrical": ElectricalService(),

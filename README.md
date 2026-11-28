@@ -11,12 +11,15 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
+│   ├── src/views/MaterialReserveView.vue  批量物料预留专属工作台
+│   ├── src/api/material-reserve-client.ts 批量预留接口封装
 │   ├── src/data/modules.ts              18个业务模块配置
-│   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/material_routes.py 批量预留专属路由
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
+│   ├── app/services/material_reserve.py 批量预留/扣量/门禁引擎
 │   ├── app/services/base.py     共享服务骨架
 │   └── app/store.py          内存数据仓库与示例数据
 ├── .gitignore
@@ -68,6 +71,28 @@ npm run dev
 | 布展排期 | `schedule` | 排期计划 | 活动名称、布展起始、撤展截止 |
 | 交场确认 | `handover` | 交场单 | 交出班组、接收人员、遗留事项 |
 | 突发事件 | `incident` | 事件记录 | 事件类型、发生位置、处置班组 |
+| 批量预留 | `material_batch` | 施工领料批次 | 领用单号、关联方案、施工节点、材料明细 |
+
+## 批量物料预留
+
+搭建物料从「单件领用」扩展为「批量预留」：木构班从**已审核方案的材料明细**里挑规格和数量，
+生成关联到该方案、可供搭建进度判断开工的施工领料批次。规则集中在
+`backend/app/services/material_reserve.py`，专属路由在 `app/routers/material_routes.py`，
+前端专属工作台为 `frontend/src/views/MaterialReserveView.vue`（导航「批量预留」，路由 `/material-reserve`）。
+
+- **按审核规格扣量**：防火板、普通板必须各按审核规格独立扣量，规格不在审核材料明细内直接拒绝、禁止替用。
+- **库存两量分离**：`material_stock` 区分「库存数量」（实物）与「预留数量」（已锁定未交割），
+  可领量 = 库存数量 − 预留数量；预留只加锁，交割才出实物。
+- **同批两种库存结果**：能取走的料进入「可交割」，库存不足的料进入「等待补货」，整批不因单项缺货失败。
+- **重送幂等**：同一领用单号重送只回放第一次的扣量，逐物料记一条零扣量「重送预留」流水，库存不重复扣减。
+- **跨班组锁定**：其他班组领用只消耗实物、不能动用任何批次未交割的预留锁；
+  `GET /api/material-reserve/fireboard/cross-team` 给出隔壁班对未交割防火板的可领量。
+- **节点用料门禁**：进度节点必须收齐批次规定用料（实发数量达申请数量）才算就绪，等待补货会卡住开工。
+- **补货续领**：`POST /restock` 入账后，批次用最初领用号 `POST /batches/{id}/continue` 续领并交割，
+  返回实发数量与节点核对结论。
+- **全程留痕**：`material_ledger` 记录首次预留、重送、交割、班组领走、补货、续领全部扣量流水。
+
+专用接口前缀 `/api/material-reserve`；批次列表/导出仍走通用资源路由 `/api/material_batch`。
 
 ## 约定
 
